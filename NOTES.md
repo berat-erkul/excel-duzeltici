@@ -10,6 +10,8 @@
 - **Worker execution**: Both the 5-sample regex preview (`src/ui/regexWorker.ts`) and full `applyRules` execution (`src/ui/applyRulesWorker.ts`) run in Web Workers with debouncing and timeout termination (2 seconds when a regex rule is active, 10 seconds otherwise). No user regex runs on the main thread.
 - **Lazy ExcelJS loading**: `src/ui/App.tsx` dynamically imports `exceljs` when a file is selected and dynamically imports `src/core/writeOutput.ts` on download, keeping the main UI chunk at 247.01 kB and splitting ExcelJS into a 926.50 kB chunk. `src/core/` retains its static imports.
 - **CSP & Security Headers**: `vercel.json` sets `Content-Security-Policy` (`connect-src 'self'`, `script-src 'self'`, `style-src 'self'`, `worker-src 'self' blob:`, etc.), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and `Permissions-Policy`. Verified by `tests/csp.test.ts` and inspecting `dist/index.html` (no inline scripts/styles).
+- **Template rule suggestions**: `src/core/suggestRules.ts` inspects the template's first data row (`tr-TR` case detection, date `Date`/`numFmt` detection with `order: null`, and `trim` for text columns; never suggests `regex` or `split`). Suggestions start OFF in the UI and never overwrite rules the user already configured.
+- **Try with samples**: `scripts/copy-samples.ts` copies `fixtures/*.xlsx` into `public/samples/` at build time (`public/samples/` is gitignored) so "Örnekle dene" fetches same-origin `.xlsx` files without violating CSP.
 - **Favicon**: Added `public/favicon.svg` and linked it in `index.html`.
 - **Persistence**: Only rule configurations are saved in `localStorage` (`excel_duzeltici_rules_v1`). File contents and workbook buffers are never persisted or transmitted.
 

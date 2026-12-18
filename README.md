@@ -2,7 +2,7 @@
 
 Canlı uygulama: https://excel-duzeltici.vercel.app
 
-Temiz bir şablon `.xlsx` dosyasının biçimini (logo, yazı tipleri, renkler, genişlikler, toplam satırı) koruyarak bozuk/dağınık bir `.xlsx` dosyasındaki verileri bu şablona aktaran ve tüm değişiklikleri `Değişiklikler` sayfasında raporlayan araç.
+Temiz bir şablon `.xlsx` dosyasının biçimini (logo, yazı tipleri, renkler, genişlikler, toplam satırı) koruyarak bozuk/dağınık bir `.xlsx` dosyasındaki verileri bu şablona aktaran, şablondan kural önerileri sunan, örnek dosyalarla tek tıkla denenebilen ve tüm değişiklikleri `Değişiklikler` sayfasında raporlayan araç.
 
 ## Gizlilik
 

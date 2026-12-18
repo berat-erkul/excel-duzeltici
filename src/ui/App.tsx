@@ -3,6 +3,7 @@ import type ExcelJS from 'exceljs';
 import { readTemplate } from '../core/readTemplate.ts';
 import { readMessy } from '../core/readMessy.ts';
 import { mapColumns } from '../core/mapColumns.ts';
+import { suggestRules, type Suggestion } from '../core/suggestRules.ts';
 import type {
   CellValue,
   Mapping,
@@ -99,6 +100,47 @@ function toggleInList(list: number[], item: number): number[] {
   return list.includes(item) ? list.filter((x) => x !== item) : [...list, item];
 }
 
+function applySuggestionToConfig(prev: RuleConfigState, s: Suggestion): RuleConfigState {
+  const { rule } = s;
+  if (rule.kind === 'trim') {
+    if (prev.trimEnabled && prev.trimColumns.length > 0) return prev;
+    return { ...prev, trimEnabled: true, trimColumns: [...rule.columns] };
+  }
+  if (rule.kind === 'case') {
+    if (prev.caseEnabled && prev.caseColumns.length > 0) {
+      if (prev.caseMode === rule.mode) {
+        const merged = Array.from(new Set([...prev.caseColumns, ...rule.columns]));
+        return { ...prev, caseColumns: merged };
+      }
+      return prev;
+    }
+    return { ...prev, caseEnabled: true, caseMode: rule.mode, caseColumns: [...rule.columns] };
+  }
+  if (rule.kind === 'date') {
+    if (prev.dateEnabled && prev.dateColumns.length > 0) return prev;
+    return { ...prev, dateEnabled: true, dateOrder: rule.order, dateColumns: [...rule.columns] };
+  }
+  return prev;
+}
+
+function isSuggestionActive(cfg: RuleConfigState, s: Suggestion): boolean {
+  const { rule } = s;
+  if (rule.kind === 'trim') {
+    return cfg.trimEnabled && rule.columns.every((c) => cfg.trimColumns.includes(c));
+  }
+  if (rule.kind === 'case') {
+    return (
+      cfg.caseEnabled &&
+      cfg.caseMode === rule.mode &&
+      rule.columns.every((c) => cfg.caseColumns.includes(c))
+    );
+  }
+  if (rule.kind === 'date') {
+    return cfg.dateEnabled && rule.columns.every((c) => cfg.dateColumns.includes(c));
+  }
+  return false;
+}
+
 export function App() {
   const [templateBuffer, setTemplateBuffer] = useState<ArrayBuffer | null>(null);
   const [templateFileName, setTemplateFileName] = useState<string>('');
@@ -132,10 +174,15 @@ export function App() {
     if (!templateWb) return null;
     try {
       return readTemplate(templateWb, templateHeaderOverride);
-    } catch (err) {
+    } catch {
       return null;
     }
   }, [templateWb, templateHeaderOverride]);
+
+  const suggestions = useMemo<Suggestion[]>(() => {
+    if (!templateWb || !templateProfile) return [];
+    return suggestRules(templateWb, templateProfile);
+  }, [templateWb, templateProfile]);
 
   const templateError = useMemo<string | null>(() => {
     if (!templateWb) return null;
@@ -343,6 +390,45 @@ export function App() {
     }
   }
 
+  async function loadSampleFiles() {
+    setErrorMsg(null);
+    setLoading(true);
+    try {
+      const [{ default: ExcelJSRuntime }, tplRes, messyRes] = await Promise.all([
+        import('exceljs'),
+        fetch('/samples/template.xlsx'),
+        fetch('/samples/messy.xlsx'),
+      ]);
+      if (!tplRes.ok || !messyRes.ok) {
+        throw new Error('Örnek dosyalar yüklenemedi.');
+      }
+      const [tplBuf, messyBuf] = await Promise.all([
+        tplRes.arrayBuffer(),
+        messyRes.arrayBuffer(),
+      ]);
+      const tplWb = new ExcelJSRuntime.Workbook();
+      await tplWb.xlsx.load(tplBuf);
+      const mWb = new ExcelJSRuntime.Workbook();
+      await mWb.xlsx.load(messyBuf);
+
+      const names = mWb.worksheets.map((s) => s.name);
+      setTemplateBuffer(tplBuf);
+      setTemplateFileName('template.xlsx');
+      setTemplateWb(tplWb);
+      setTemplateHeaderOverride(undefined);
+
+      setMessyFileName('messy.xlsx');
+      setMessyWb(mWb);
+      setMessySheetNames(names);
+      setMessySheetName(names[0] ?? '');
+      setMessyHeaderOverride(undefined);
+    } catch {
+      setErrorMsg('Örnek dosyalar yüklenirken hata oluştu.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
   function handleMappingChange(sourceIndex: number, newTarget: number | null) {
     setMapping((prev) =>
       prev.map((m) => {
@@ -418,7 +504,17 @@ export function App() {
 
       {/* 1. File uploads */}
       <section className="card" aria-labelledby="upload-heading">
-        <h2 id="upload-heading">1. Dosyaları Yükle (.xlsx, en fazla 20 MB)</h2>
+        <div className="preview-header">
+          <h2 id="upload-heading">1. Dosyaları Yükle (.xlsx, en fazla 20 MB)</h2>
+          <button
+            type="button"
+            className="btn-secondary"
+            disabled={loading}
+            onClick={loadSampleFiles}
+          >
+            Örnekle dene
+          </button>
+        </div>
         <div className="grid-2">
           <div className="field">
             <label htmlFor="template-file">Temiz Şablon Dosyası (.xlsx)</label>
@@ -560,6 +656,51 @@ export function App() {
           {/* 3. Rules */}
           <section className="card" aria-labelledby="rules-heading">
             <h2 id="rules-heading">3. Düzeltme Kuralları (Varsayılan olarak kapalıdır)</h2>
+
+            {suggestions.length > 0 && (
+              <div className="suggestions-box">
+                <div className="suggestions-header">
+                  <div>
+                    <span className="badge badge-ok">Şablondan önerildi</span>
+                    <span className="suggestions-subtitle">
+                      {' '}
+                      Öneriler başlangıçta kapalıdır; tek tıkla etkinleştirebilirsiniz.
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() =>
+                      setRuleConfig((prev) =>
+                        suggestions.reduce((acc, s) => applySuggestionToConfig(acc, s), prev),
+                      )
+                    }
+                  >
+                    Önerileri uygula
+                  </button>
+                </div>
+                <ul className="suggestions-list">
+                  {suggestions.map((s, idx) => {
+                    const active = isSuggestionActive(ruleConfig, s);
+                    return (
+                      <li key={idx} className="suggestion-item">
+                        <span>{s.reason}</span>
+                        <button
+                          type="button"
+                          className="btn-small"
+                          disabled={active}
+                          onClick={() =>
+                            setRuleConfig((prev) => applySuggestionToConfig(prev, s))
+                          }
+                        >
+                          {active ? 'Etkin' : 'Etkinleştir'}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
 
             {/* Split */}
             <div className="rule-box">
