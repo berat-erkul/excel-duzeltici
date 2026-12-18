@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import ExcelJS from 'exceljs';
+import type ExcelJS from 'exceljs';
 import { readTemplate } from '../core/readTemplate.ts';
 import { readMessy } from '../core/readMessy.ts';
 import { mapColumns } from '../core/mapColumns.ts';
-import { writeOutput } from '../core/writeOutput.ts';
 import type {
   CellValue,
   Mapping,
@@ -297,8 +296,11 @@ export function App() {
     setErrorMsg(null);
     setLoading(true);
     try {
-      const buf = await file.arrayBuffer();
-      const wb = new ExcelJS.Workbook();
+      const [{ default: ExcelJSRuntime }, buf] = await Promise.all([
+        import('exceljs'),
+        file.arrayBuffer(),
+      ]);
+      const wb = new ExcelJSRuntime.Workbook();
       await wb.xlsx.load(buf);
       setTemplateBuffer(buf);
       setTemplateFileName(file.name);
@@ -322,8 +324,11 @@ export function App() {
     setErrorMsg(null);
     setLoading(true);
     try {
-      const buf = await file.arrayBuffer();
-      const wb = new ExcelJS.Workbook();
+      const [{ default: ExcelJSRuntime }, buf] = await Promise.all([
+        import('exceljs'),
+        file.arrayBuffer(),
+      ]);
+      const wb = new ExcelJSRuntime.Workbook();
       await wb.xlsx.load(buf);
       const names = wb.worksheets.map((s) => s.name);
       setMessyFileName(file.name);
@@ -358,6 +363,7 @@ export function App() {
     setDownloading(true);
     setErrorMsg(null);
     try {
+      const { writeOutput } = await import('../core/writeOutput.ts');
       const outBuf = await writeOutput(
         templateBuffer,
         templateProfile,

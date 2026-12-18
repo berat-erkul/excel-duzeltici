@@ -1,29 +1,33 @@
 # Excel Düzeltici
 
-Excel Düzeltici, kullanıcıların yüklediği temiz bir şablon `.xlsx` dosyasının biçimini koruyarak bozuk/dağınık bir `.xlsx` dosyasındaki verileri bu şablona aktaran ve yapılan tüm değişiklikleri `Değişiklikler` sayfasında raporlayan tarayıcı tabanlı bir araçtır. Tüm işlemler cihazda (tarayıcıda) gerçekleşir; dosya verileri hiçbir sunucuya gönderilmez.
+Canlı uygulama: https://excel-duzeltici.vercel.app
 
-## Çalıştırma
+Temiz bir şablon `.xlsx` dosyasının biçimini (logo, yazı tipleri, renkler, genişlikler, toplam satırı) koruyarak bozuk/dağınık bir `.xlsx` dosyasındaki verileri bu şablona aktaran ve tüm değişiklikleri `Değişiklikler` sayfasında raporlayan araç.
+
+## Gizlilik
+
+Tüm dosya okuma, kural uygulama ve Excel üretme işlemleri tamamen tarayıcınızda gerçekleşir. `vercel.json` içindeki İçerik Güvenliği Politikası (`Content-Security-Policy: ... connect-src 'self' ...`), tarayıcının başka sunuculara herhangi bir ağ isteği göndermesini engeller. Yalnızca seçilen kural ayarları (dosya içeriği değil) tarayıcının `localStorage` alanında saklanır.
+
+## Teknoloji Yığını
+
+React, TypeScript, Vite, ExcelJS, Vitest, Vercel.
+
+## Yerel Çalıştırma ve Test
 
 ```bash
 npm install
 npm run dev
 ```
 
-Üretim derlemesi, tip kontrolü ve testler için:
+Tip kontrolü, testler ve üretim derlemesi için:
 
 ```bash
 npm run check
 ```
 
-Örnek test dosyalarını (`fixtures/template.xlsx` ve `fixtures/messy.xlsx`) yeniden oluşturmak için:
-
-```bash
-npm run fixtures
-```
-
 ## Bilinen Sınırlar
 
-- Yalnızca `.xlsx` dosyaları desteklenir (`.xls` ve `.csv` kapsam dışıdır), dosya boyutu sınırı 20 MB'dir.
+- Yalnızca `.xlsx` dosyaları desteklenir (`.xls` ve `.csv` kapsam dışıdır); en fazla 20 MB dosya yüklenebilir.
 - Formül hücreleri yeniden hesaplanmaz; yalnızca önbelleğe alınmış (cached) değerler okunur ve üzerlerinde kural çalıştırılmaz.
-- Şablonun alt bilgi/toplam satırlarında görsel bulunuyorsa satırlar otomatik kaydırılamaz ve uyarı üretilir.
-- Önizleme tablosu performans için ilk 50 satırı gösterir; indirilen Excel dosyası tüm satırları içerir.
+- Şablonun alt bilgi/toplam satırında görsel bulunuyorsa ve yeni veriler mevcut örnek satır alanına sığmıyorsa, kesilmiş dosya üretilmemesi için dışa aktarma hata vererek durur.
+- Önizleme tablosu ilk 50 satırı gösterir; indirilen `.xlsx` dosyası tüm satırları içerir.
